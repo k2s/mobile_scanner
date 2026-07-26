@@ -681,23 +681,45 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
                                     details: nil))
                 return
             }
-            let focusPoint = CGPoint(x: dx, y: dy)
-        
+            let previewPoint = CGPoint(x: dx, y: dy)
+
         do {
             if (device == nil) {
                 throw MobileScannerError.zoomWhenStopped
             }
 
     #if os(iOS)
-                if device.isFocusPointOfInterestSupported {
-                    do {
-                        try device.lockForConfiguration()
+                let focusPoint = FocusPointMapper.devicePoint(
+                    preview: previewPoint,
+                    orientation: getVideoOrientation(),
+                    mirrored: position == .front
+                )
+
+                do {
+                    try device.lockForConfiguration()
+
+                    if device.isFocusPointOfInterestSupported {
                         device.focusPointOfInterest = focusPoint
-                        device.focusMode = .autoFocus
-                        device.unlockForConfiguration()
-                    } catch {
-                        throw MobileScannerError.zoomError(error)
                     }
+                    // Continuous, not one-shot: `.autoFocus` focuses once and
+                    // then leaves the lens locked, so moving the phone after a
+                    // tap left the preview permanently blurred.
+                    if device.isFocusModeSupported(.continuousAutoFocus) {
+                        device.focusMode = .continuousAutoFocus
+                    } else if device.isFocusModeSupported(.autoFocus) {
+                        device.focusMode = .autoFocus
+                    }
+
+                    if device.isExposurePointOfInterestSupported {
+                        device.exposurePointOfInterest = focusPoint
+                    }
+                    if device.isExposureModeSupported(.continuousAutoExposure) {
+                        device.exposureMode = .continuousAutoExposure
+                    }
+
+                    device.unlockForConfiguration()
+                } catch {
+                    throw MobileScannerError.zoomError(error)
                 }
     #endif
         
