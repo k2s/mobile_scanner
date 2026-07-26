@@ -18,6 +18,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.CameraXConfig
+import androidx.camera.core.DisplayOrientedMeteringPointFactory
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ExperimentalLensFacing
 import androidx.camera.core.FocusMeteringAction
@@ -27,7 +28,6 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.MeteringPoint
 import androidx.camera.core.MeteringPointFactory
 import androidx.camera.core.Preview
-import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.TorchState
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -55,6 +55,7 @@ import kotlinx.coroutines.launch
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
@@ -864,10 +865,23 @@ class MobileScanner(
             throw IllegalArgumentException("Focus coordinates must be between 0.0 and 1.0")
         }
 
-        val factory: MeteringPointFactory = SurfaceOrientedMeteringPointFactory(1f, 1f)
+        // The incoming point is normalized in *preview* space, which is what
+        // the user sees and taps. A surface-oriented factory would read it as
+        // sensor space, which is rotated by 90 degrees in portrait (and
+        // mirrored on the front camera). The display-oriented factory applies
+        // the current display rotation and mirroring for us.
+        val display = ContextCompat.getDisplayOrDefault(activity)
+        val factory: MeteringPointFactory =
+            DisplayOrientedMeteringPointFactory(display, cam.cameraInfo, 1f, 1f)
         val afPoint: MeteringPoint = factory.createPoint(x, y)
 
-        val action = FocusMeteringAction.Builder(afPoint, FocusMeteringAction.FLAG_AF)
+        // Meter exposure at the tapped point too: a barcode on a glossy
+        // package is often blown out, not just out of focus. The auto-cancel
+        // returns the camera to continuous autofocus, so a tap does not leave
+        // the focus locked forever.
+        val action = FocusMeteringAction
+            .Builder(afPoint, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+            .setAutoCancelDuration(3, TimeUnit.SECONDS)
             .build()
 
         cam.cameraControl.startFocusAndMetering(action)
