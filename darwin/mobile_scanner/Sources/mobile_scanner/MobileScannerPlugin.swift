@@ -802,7 +802,7 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
                                     details: nil))
                 return
             }
-            let focusPoint = CGPoint(x: dx, y: dy)
+            let previewPoint = CGPoint(x: dx, y: dy)
         
         do {
             if (device == nil) {
@@ -811,6 +811,11 @@ public class MobileScannerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler,
 
     #if os(iOS)
                 if device.isFocusPointOfInterestSupported && device.isFocusModeSupported(.autoFocus) {
+                    let focusPoint = FocusPointMapper.devicePoint(
+                        preview: previewPoint,
+                        orientation: getVideoOrientation(),
+                        mirrored: position == .front
+                    )
                     do {
                         try device.lockForConfiguration()
                         device.focusPointOfInterest = focusPoint
