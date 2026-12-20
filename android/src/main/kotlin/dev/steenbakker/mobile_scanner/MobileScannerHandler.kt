@@ -200,23 +200,23 @@ class MobileScannerHandler(
             detectionSpeed,
             torchStateCallback,
             zoomScaleStateCallback,
-            mobileScannerStartedCallback = {
+            mobileScannerStartedCallback = { parameters ->
                 Handler(Looper.getMainLooper()).post {
                     result.success(mapOf(
-                        "textureId" to it.id,
-                        "size" to mapOf("width" to it.width, "height" to it.height),
-                        "naturalDeviceOrientation" to it.naturalDeviceOrientation,
-                        "handlesCropAndRotation" to it.handlesCropAndRotation,
-                        "sensorOrientation" to it.sensorOrientation,
-                        "currentTorchState" to it.currentTorchState,
-                        "numberOfCameras" to it.numberOfCameras,
-                        "cameraDirection" to it.cameraDirection
+                        "textureId" to parameters.id,
+                        "size" to mapOf("width" to parameters.width, "height" to parameters.height),
+                        "naturalDeviceOrientation" to parameters.naturalDeviceOrientation,
+                        "handlesCropAndRotation" to parameters.handlesCropAndRotation,
+                        "sensorOrientation" to parameters.sensorOrientation,
+                        "currentTorchState" to parameters.currentTorchState,
+                        "numberOfCameras" to parameters.numberOfCameras,
+                        "cameraDirection" to parameters.cameraDirection
                     ))
                 }
             },
-            mobileScannerErrorCallback = {
+            mobileScannerErrorCallback = { error ->
                 Handler(Looper.getMainLooper()).post {
-                    when (it) {
+                    when (error) {
                         is AlreadyStarted -> {
                             result.error(
                                 MobileScannerErrorCodes.ALREADY_STARTED_ERROR,
